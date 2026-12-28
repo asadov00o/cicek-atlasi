@@ -1,0 +1,65 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' blob:; worker-src blob:; img-src data: blob:">
+<title>Çiçek Atlası</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f6ef;color:#173f32;font:16px/1.45 system-ui;margin:0}main{max-width:490px;margin:auto;padding:24px 20px}header,.row{display:flex;justify-content:space-between;align-items:center}header{font-size:14px;font-weight:700}small{font-weight:500;color:#557066}header small{background:#e0eddf;padding:5px 10px;border-radius:30px}h1,h2{font:normal 36px/1.08 Georgia;margin:24px 0 10px;letter-spacing:-1px}p{color:#51675c;font-size:14px;margin:8px 0 16px}figure{margin:0 0 14px;background:#e5eddf;border-radius:24px;overflow:hidden;position:relative;height:clamp(175px,32vh,310px)}svg,img{width:100%;height:100%;object-fit:contain}button{background:#174f3b;font:600 16px system-ui;border:0;color:white;width:100%;border-radius:14px;padding:16px}button:disabled{opacity:.65}article{background:white;border-radius:22px;padding:20px;margin:12px 0}h2{font-size:30px;margin:0 0 12px}.row{font-size:14px}progress{display:block;width:100%;height:7px;margin:6px 0 12px;appearance:none;border:0}progress::-webkit-progress-bar{background:#ecf0eb;border-radius:10px}progress::-webkit-progress-value{background:#669379;border-radius:10px}progress:first-of-type::-webkit-progress-value{background:#de812a}footer{font-size:12px;color:#647568;margin-top:18px}#status{color:#89431b;font-weight:600}
+</style>
+<main><header>✿ &nbsp; Çiçek Atlası <small>● &nbsp; Çevrimdışı</small></header>
+<h1 id="title">Bu hangi çiçek?</h1><p id="tip">Tek bir çiçeğin net, iyi aydınlatılmış ve kadrajı dolduran bir fotoğrafını seç.</p>
+<figure><svg id="art" viewBox="0 0 340 210" aria-hidden="true"><path fill="#56886a" d="M170 230Q157 170 174 94L181 94Q165 180 181 230M169 208Q107 213 77 147Q147 139 169 208M175 182Q200 122 270 130Q239 188 175 182"/>
+<g transform="translate(177 88)" fill="#fffdf3"><ellipse rx="14" ry="36" cy="-44" transform="rotate(0)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(25.714285714285715)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(51.42857142857143)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(77.14285714285714)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(102.85714285714286)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(128.57142857142858)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(154.28571428571428)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(180)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(205.71428571428572)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(231.42857142857142)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(257.14285714285717)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(282.85714285714283)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(308.57142857142856)"/><ellipse rx="14" ry="36" cy="-44" transform="rotate(334.2857142857143)"/></g><circle cx="177" cy="88" r="29" fill="#f5ac38"/><circle cx="177" cy="88" r="17" fill="#ed912c"/></svg><img hidden id="photo" alt="Seçilen fotoğraf"></figure>
+<input id="pick" type="file" accept="image/*" hidden>
+<button id="choose" onclick="document.getElementById('pick').click()">Galeriden fotoğraf seç</button>
+<p id="status" role="status"></p><article id="scores" hidden></article>
+<footer>EfficientNetB0 · Fotoğraf cihazında kalır.<br>Model yalnızca karahindiba, papatya, lale, ayçiçeği ve gül arasında seçim yapar. Diğer nesnelere de bu beş isimden birini verir.</footer></main>
+<script type="text/plain" id="engine">/*MODEL*/
+onmessage=e=>{try{const t=performance.now(),p=predict(e.data);postMessage({p,ms:performance.now()-t})}catch(err){postMessage({error:err.message})}}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+let worker,url;
+const names=['Karahindiba','Papatya','Lale','Ayçiçeği','Gül'];
+function ready(msg){$('status').textContent=msg;$('choose').disabled=false}
+function run(rgb){
+ if(!worker){
+  const src=URL.createObjectURL(new Blob([$('engine').textContent],{type:'text/javascript'}));
+  worker=new Worker(src);
+  worker.onerror=()=>{worker.terminate();worker=null;ready('Model açılamadı. Uygulamayı kapatıp tekrar dene.')};
+  worker.onmessage=({data:{p,ms,error}})=>{
+   if(error)return ready(error);
+   const order=p.map((score,i)=>({score,name:names[i]})).sort((a,b)=>b.score-a.score);
+   const top=order[0];
+   $('scores').innerHTML='<small>En yüksek model skoru</small><h2>'+top.name+'</h2>'+order.map(x=>'<div class="row">'+x.name+'<b>%'+(x.score*100).toFixed(1).replace('.',',')+'</b></div><progress max="1" value="'+x.score+'"></progress>').join('')+'<small>Tahmin süresi · '+Math.round(ms)+' ms</small>';
+   $('scores').hidden=false;
+   ready(top.score<.55?'Model kararsız. Daha yakından çekilmiş bir fotoğraf dene.':'');
+   $('scores').scrollIntoView({behavior:'smooth',block:'nearest'});
+  };
+ }
+ worker.postMessage(rgb,[rgb.buffer]);
+}
+$('pick').oncancel=()=>ready('Fotoğraf seçilmedi. Galeri erişimini kontrol edip tekrar deneyebilirsin.');
+$('pick').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return ready('Fotoğraf seçilmedi.');
+ e.target.value='';$('scores').hidden=true;$('choose').disabled=true;
+ $('status').textContent='Fotoğraf hazırlanıyor…';
+ try{
+  if(url)URL.revokeObjectURL(url);
+  const img=$('photo');img.src=url=URL.createObjectURL(file);await img.decode();
+  img.hidden=false;$('art').style.display='none';$('title').hidden=true;$('tip').hidden=true;
+  $('choose').textContent='Başka fotoğraf seç';
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=224;
+  const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,224,224);
+  const pixels=ctx.getImageData(0,0,224,224).data;
+  const rgb=new Float32Array(224*224*3),gray=new Float32Array(224*224);
+  let light=0,sharp=0;
+  for(let i=0;i<gray.length;i++){
+   for(let c=0;c<3;c++)rgb[i*3+c]=pixels[i*4+c];
+   light+=gray[i]=.299*pixels[4*i]+.587*pixels[4*i+1]+.114*pixels[4*i+2];
+  }
+  for(let i=225;i<gray.length-225;i++)if(i%224>0&&i%224<223)sharp+=(4*gray[i]-gray[i-1]-gray[i+1]-gray[i-224]-gray[i+224])**2;
+  if(light/gray.length<24||light/gray.length>246)return ready('Işık yetersiz veya fazla. Farklı bir fotoğraf seç.');
+  if(sharp/gray.length<12)return ready('Fotoğraf bulanık veya ayrıntı çok az. Daha net bir fotoğraf seç.');
+  $('status').textContent='Beş çiçek türü karşılaştırılıyor…';run(rgb);
+ }catch(err){ready('Görüntü işlenemedi. JPG veya PNG biçiminde bir fotoğraf dene.')}
+};
+</script></html>
